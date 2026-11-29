@@ -1,0 +1,619 @@
+<?php
+include "settings.php";
+include "config.php";
+
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/print_settings.php';
+
+require_login(app_url('login.php'));
+
+/*
+|--------------------------------------------------------------------------
+| Allowed Filters
+|--------------------------------------------------------------------------
+*/
+
+$allowedTypes = ['room', 'doctor', 'assistant', 'all', 'department'];
+
+$allowedDepartments = [
+    'civil',
+    'architecture',
+    'electronics',
+    'communications',
+    'computers'
+];
+
+$allowedLevels = ['1', '2', '3', '4'];
+
+$type = $_GET['type'] ?? 'all';
+
+if (!in_array($type, $allowedTypes, true)) {
+    $type = 'all';
+}
+
+$roomId = isset($_GET['room_id']) ? (int) $_GET['room_id'] : 0;
+$doctor = trim((string) ($_GET['doctor'] ?? ''));
+$assistant = trim((string) ($_GET['assistant'] ?? ''));
+$department = trim((string) ($_GET['department'] ?? ''));
+$level = trim((string) ($_GET['level'] ?? ''));
+$date = trim((string) ($_GET['date'] ?? ''));
+
+if (!in_array($department, $allowedDepartments, true)) {
+    $department = '';
+}
+
+if (!in_array($level, $allowedLevels, true)) {
+    $level = '';
+}
+
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+    $date = '';
+}
+
+/*
+|--------------------------------------------------------------------------
+| Helpers
+|--------------------------------------------------------------------------
+*/
+
+function print_text_param($value, $fallback, $maxLength = 80)
+{
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return $fallback;
+    }
+
+    if (function_exists('mb_substr')) {
+        return mb_substr($value, 0, $maxLength, 'UTF-8');
+    }
+
+    return substr($value, 0, $maxLength);
+}
+
+function print_period_index($time)
+{
+    $time = (string) $time;
+
+    if ($time >= "09:00:00" && $time < "10:30:00") {
+        return 0;
+    }
+
+    if ($time >= "10:45:00" && $time < "12:15:00") {
+        return 1;
+    }
+
+    if ($time >= "12:30:00" && $time < "13:45:00") {
+        return 2;
+    }
+
+    if ($time >= "13:45:00" && $time <= "15:00:00") {
+        return 3;
+    }
+
+    return -1;
+}
+
+function print_color_class($seed)
+{
+    return 'cell-color-' . ((abs(crc32((string) $seed)) % 8) + 1);
+}
+
+function print_department_label($department)
+{
+    $labels = [
+        'civil' => 'الهندسة المدنية',
+        'architecture' => 'الهندسة المعمارية',
+        'electronics' => 'الهندسة الإلكترونية',
+        'communications' => 'هندسة الاتصالات',
+        'computers' => 'هندسة الحاسبات',
+    ];
+
+    return $labels[$department] ?? 'كل الأقسام';
+}
+
+function print_level_label($level)
+{
+    $labels = [
+        '1' => 'الأولى',
+        '2' => 'الثانية',
+        '3' => 'الثالثة',
+        '4' => 'الرابعة',
+    ];
+
+    return $labels[(string) $level] ?? (string) $level;
+}
+
+function print_empty_matrix(array $days)
+{
+    $matrix = [];
+
+    foreach (array_keys($days) as $dayKey) {
+        $matrix[$dayKey] = [[], [], [], []];
+    }
+
+    return $matrix;
+}
+
+function print_clean_value($value)
+{
+    return trim((string) ($value ?? ''));
+}
+
+function print_has_subject($subject)
+{
+    $subject = print_clean_value($subject);
+
+    if ($subject === '') {
+        return false;
+    }
+
+    /*
+     * Prevent incomplete blocks such as C1 / C2 / A1 from being rendered
+     * as standalone timetable cells.
+     */
+    if (preg_match('/^[A-Z]\d+$/i', $subject)) {
+        return false;
+    }
+
+    return true;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Print Settings
+|--------------------------------------------------------------------------
+*/
+
+$academicYear = print_text_param(
+    $_GET['academic_year'] ?? '',
+    $print_settings['academic_year'] ?? '2025-2026'
+);
+
+$semesterName = print_text_param(
+    $_GET['semester'] ?? '',
+    $print_settings['semester_name_ar'] ?? 'الفصل الدراسي الثاني'
+);
+
+/*
+|--------------------------------------------------------------------------
+| Days / Periods
+|--------------------------------------------------------------------------
+| The institute has no Thursday working day, so Thursday is intentionally
+| not included.
+|--------------------------------------------------------------------------
+*/
+
+$days = [
+    'Saturday' => 'السبت',
+    'Sunday' => 'الأحد',
+    'Monday' => 'الإثنين',
+    'Tuesday' => 'الثلاثاء',
+    'Wednesday' => 'الأربعاء',
+];
+
+/*
+ * Labels are written in the same official printed style:
+ * end time first, then start time.
+ */
+$periods = [
+    ['start' => '9:00', 'end' => '10:30'],
+    ['start' => '10:45', 'end' => '12:15'],
+    ['start' => '12:30', 'end' => '1:45'],
+    ['start' => '1:45', 'end' => '3:00'],
+];
+
+/*
+|--------------------------------------------------------------------------
+| Build Query
+|--------------------------------------------------------------------------
+*/
+
+$fixedWhere = [];
+$fixedTypes = '';
+$fixedParams = [];
+
+if ($type === 'room' && $roomId > 0) {
+    $fixedWhere[] = 'room_schedule.room_id = ?';
+    $fixedTypes .= 'i';
+    $fixedParams[] = $roomId;
+}
+
+if (($type === 'department' || $type === 'all') && $department !== '') {
+    $fixedWhere[] = 'room_schedule.department = ?';
+    $fixedTypes .= 's';
+    $fixedParams[] = $department;
+}
+
+if (($type === 'department' || $type === 'all') && $level !== '') {
+    $fixedWhere[] = 'room_schedule.level = ?';
+    $fixedTypes .= 'i';
+    $fixedParams[] = (int) $level;
+}
+
+if ($type === 'doctor') {
+    $fixedWhere[] = "room_schedule.role = 'doctor'";
+
+    if ($doctor !== '') {
+        $fixedWhere[] = 'users.name LIKE ?';
+        $fixedTypes .= 's';
+        $fixedParams[] = '%' . $doctor . '%';
+    }
+}
+
+if ($type === 'assistant') {
+    $fixedWhere[] = "room_schedule.role = 'assistant'";
+
+    if ($assistant !== '') {
+        $fixedWhere[] = 'users.name LIKE ?';
+        $fixedTypes .= 's';
+        $fixedParams[] = '%' . $assistant . '%';
+    }
+}
+
+$fixedWhereSql = $fixedWhere ? 'WHERE ' . implode(' AND ', $fixedWhere) : '';
+
+$fixedResult = db_result(
+    "SELECT 
+        room_schedule.*,
+        rooms.room_name,
+        users.name AS instructor_name
+     FROM room_schedule
+     JOIN rooms ON room_schedule.room_id = rooms.id
+     LEFT JOIN users ON room_schedule.user_id = users.id
+     $fixedWhereSql
+     ORDER BY 
+        room_schedule.department,
+        room_schedule.level,
+        room_schedule.day_of_week,
+        room_schedule.start_time,
+        rooms.room_name",
+    $fixedTypes,
+    $fixedParams
+);
+
+/*
+|--------------------------------------------------------------------------
+| Build Timetable Groups
+|--------------------------------------------------------------------------
+*/
+
+$scheduleGroups = [];
+
+if ($fixedResult) {
+    while ($row = mysqli_fetch_assoc($fixedResult)) {
+        $period = print_period_index($row['start_time'] ?? '');
+
+        if ($period === -1 || !isset($days[$row['day_of_week'] ?? ''])) {
+            continue;
+        }
+
+        $subject = print_clean_value($row['subject'] ?? '');
+
+        /*
+         * Main cleanup:
+         * Do not render incomplete records that have no meaningful subject.
+         */
+        if (!print_has_subject($subject)) {
+            continue;
+        }
+
+        $rowDepartment = (string) ($row['department'] ?? '');
+        $rowLevel = (string) ($row['level'] ?? '');
+        $groupKey = $rowDepartment . '|' . $rowLevel;
+
+        if (!isset($scheduleGroups[$groupKey])) {
+            $scheduleGroups[$groupKey] = [
+                'department' => $rowDepartment,
+                'department_label' => print_department_label($rowDepartment),
+                'level' => $rowLevel,
+                'level_label' => print_level_label($rowLevel),
+                'entries' => print_empty_matrix($days),
+            ];
+        }
+
+        $role = $row['role'] ?? '';
+        $instructorName = print_clean_value($row['instructor_name'] ?? '');
+        $roomNameForCell = print_clean_value($row['room_name'] ?? '');
+
+        $scheduleGroups[$groupKey]['entries'][$row['day_of_week']][$period][] = [
+            'title' => $subject,
+            'doctor' => $role === 'doctor' ? $instructorName : '',
+            'assistant' => $role === 'assistant' ? $instructorName : '',
+            'room' => $roomNameForCell,
+            'color' => print_color_class($subject . $roomNameForCell),
+        ];
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Split Groups Into Sections
+|--------------------------------------------------------------------------
+*/
+
+$rowsByKey = [];
+
+foreach ($scheduleGroups as $group) {
+    $sectionCount = 1;
+
+    foreach ($group['entries'] as $daySlots) {
+        foreach ($daySlots as $entries) {
+            $sectionCount = max($sectionCount, count($entries));
+        }
+    }
+
+    for ($sectionIndex = 0; $sectionIndex < $sectionCount; $sectionIndex++) {
+        $matrix = print_empty_matrix($days);
+
+        foreach ($group['entries'] as $dayKey => $daySlots) {
+            foreach ($daySlots as $periodIndex => $entries) {
+                if (isset($entries[$sectionIndex])) {
+                    $matrix[$dayKey][$periodIndex][] = $entries[$sectionIndex];
+                }
+            }
+        }
+
+        $rowsByKey[] = [
+            'department' => $group['department'],
+            'department_label' => $group['department_label'],
+            'level' => $group['level'],
+            'level_label' => $group['level_label'],
+            'section' => 'Sec.(' . ($sectionIndex + 1) . ')',
+            'matrix' => $matrix,
+        ];
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Sort Rows
+|--------------------------------------------------------------------------
+*/
+
+$departmentOrder = array_flip($allowedDepartments);
+
+usort($rowsByKey, function ($a, $b) use ($departmentOrder) {
+    $aDepartment = $departmentOrder[$a['department']] ?? 999;
+    $bDepartment = $departmentOrder[$b['department']] ?? 999;
+
+    if ($aDepartment !== $bDepartment) {
+        return $aDepartment <=> $bDepartment;
+    }
+
+    if ((int) $a['level'] !== (int) $b['level']) {
+        return (int) $a['level'] <=> (int) $b['level'];
+    }
+
+    return strcmp($a['section'], $b['section']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Row Spans
+|--------------------------------------------------------------------------
+*/
+
+$departmentSpans = [];
+$levelSpans = [];
+
+foreach ($rowsByKey as $row) {
+    $departmentKey = $row['department'];
+    $levelKey = $row['department'] . '|' . $row['level'];
+
+    $departmentSpans[$departmentKey] = ($departmentSpans[$departmentKey] ?? 0) + 1;
+    $levelSpans[$levelKey] = ($levelSpans[$levelKey] ?? 0) + 1;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Page Details
+|--------------------------------------------------------------------------
+*/
+
+$roomName = '';
+
+if ($roomId > 0) {
+    $room = db_one(
+        'SELECT room_name FROM rooms WHERE id = ? LIMIT 1',
+        'i',
+        [$roomId]
+    );
+
+    $roomName = $room['room_name'] ?? '';
+}
+
+$typeLabels = [
+    'all' => 'جدول كل القاعات',
+    'room' => 'جدول قاعة',
+    'department' => 'جدول قسم / فرقة',
+    'doctor' => 'جدول دكتور',
+    'assistant' => 'جدول معيد / مساعد',
+];
+
+$details = [];
+
+if ($department !== '') {
+    $details[] = 'القسم: ' . print_department_label($department);
+}
+
+if ($level !== '') {
+    $details[] = 'الفرقة: ' . print_level_label($level);
+}
+
+if ($roomName !== '') {
+    $details[] = 'القاعة: ' . $roomName;
+}
+
+if ($doctor !== '') {
+    $details[] = 'الدكتور: ' . $doctor;
+}
+
+if ($assistant !== '') {
+    $details[] = 'المعيد / المساعد: ' . $assistant;
+}
+
+if (empty($details) && $type === 'all') {
+    $details[] = 'كل الأقسام';
+}
+
+$hasTimetableData = !empty($rowsByKey);
+
+$logoPath = $print_settings['logo_path'] ?? '';
+$hasLogo = $logoPath !== '' && is_file(__DIR__ . '/' . $logoPath);
+?>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= e($typeLabels[$type] ?? 'جدول دراسي') ?> - Print</title>
+    <link rel="stylesheet" href="assets/css/print.css">
+</head>
+<body>
+
+<div class="print-toolbar no-print">
+    <div>
+        <strong><?= $lang === 'ar' ? 'معاينة الطباعة' : 'Print Preview' ?></strong>
+        <span><?= e($typeLabels[$type] ?? 'جدول دراسي') ?></span>
+    </div>
+
+    <div class="print-toolbar__actions">
+        <button type="button" onclick="history.back()">
+            <?= $lang === 'ar' ? 'رجوع' : 'Back' ?>
+        </button>
+
+        <button type="button" class="primary" onclick="window.print()">
+            <?= $lang === 'ar' ? 'طباعة' : 'Print' ?>
+        </button>
+    </div>
+</div>
+
+<main class="print-sheet">
+    <header class="print-header">
+        <div class="print-logo-box">
+            <?php if ($hasLogo) { ?>
+                <img class="print-logo" src="<?= e($logoPath) ?>" alt="Institute Logo">
+            <?php } else { ?>
+                <div class="print-logo-placeholder">HIE</div>
+            <?php } ?>
+        </div>
+
+        <div class="print-title">
+            <h1>جدول <?= e($semesterName) ?></h1>
+            <p>للعام الدراسي <?= e($academicYear) ?></p>
+
+            <?php if (!empty($details)) { ?>
+                <p class="print-title-details"><?= e(implode(' - ', $details)) ?></p>
+            <?php } ?>
+        </div>
+
+        <div class="print-header-text">
+            <p><?= e($print_settings['ministry_name_ar'] ?? '') ?></p>
+            <p><?= e($print_settings['institute_name_ar'] ?? '') ?></p>
+
+            <?php if (!empty($print_settings['established_by_ar'])) { ?>
+                <p><?= e($print_settings['established_by_ar']) ?></p>
+            <?php } ?>
+        </div>
+    </header>
+
+    <section class="print-table-wrap">
+        <table class="print-table reference-table">
+            <thead>
+                <tr>
+                    <th class="side-head vertical-head" rowspan="2">القسم</th>
+                    <th class="side-head vertical-head" rowspan="2">الفرقة</th>
+                    <th class="side-head vertical-head section-head" rowspan="2">السكشن</th>
+
+                    <?php foreach ($days as $dayLabel) { ?>
+                        <th class="day-group" colspan="<?= e(count($periods)) ?>">
+                            <?= e($dayLabel) ?>
+                        </th>
+                    <?php } ?>
+                </tr>
+
+                <tr>
+                    <?php foreach ($days as $dayLabel) { ?>
+                        <?php foreach ($periods as $period) { ?>
+                            <th class="period-head">
+                                <span><?= e($period['start']) ?> -</span>
+                                <span><?= e($period['end']) ?></span>
+                            </th>
+                        <?php } ?>
+                    <?php } ?>
+                </tr>
+            </thead>
+
+            <tbody>
+                <?php if (!$hasTimetableData) { ?>
+                    <tr>
+                        <td colspan="<?= e((count($days) * count($periods)) + 3) ?>" class="print-empty">
+                            لا توجد بيانات جدول مطابقة للمعايير المحددة.
+                        </td>
+                    </tr>
+                <?php } else { ?>
+                    <?php
+                    $printedDepartments = [];
+                    $printedLevels = [];
+
+                    foreach ($rowsByKey as $row) {
+                        $departmentKey = $row['department'];
+                        $levelKey = $row['department'] . '|' . $row['level'];
+                    ?>
+                        <tr>
+                            <?php if (!isset($printedDepartments[$departmentKey])) { ?>
+                                <th class="side-cell department-cell" rowspan="<?= e($departmentSpans[$departmentKey]) ?>">
+                                    <span><?= e($row['department_label']) ?></span>
+                                </th>
+                                <?php $printedDepartments[$departmentKey] = true; ?>
+                            <?php } ?>
+
+                            <?php if (!isset($printedLevels[$levelKey])) { ?>
+                                <th class="side-cell level-cell" rowspan="<?= e($levelSpans[$levelKey]) ?>">
+                                    <span><?= e($row['level_label']) ?></span>
+                                </th>
+                                <?php $printedLevels[$levelKey] = true; ?>
+                            <?php } ?>
+
+                            <th class="side-cell section-cell">
+                                <span><?= e($row['section']) ?></span>
+                            </th>
+
+                            <?php foreach ($days as $dayKey => $dayLabel) { ?>
+                                <?php foreach ($periods as $periodIndex => $period) { ?>
+                                    <td class="slot-cell">
+                                        <?php foreach ($row['matrix'][$dayKey][$periodIndex] as $entry) { ?>
+                                            <?php if (print_has_subject($entry['title'] ?? '')) { ?>
+                                                <div class="print-cell <?= e($entry['color']) ?>">
+                                                    <div class="print-cell-content">
+                                                        <b><?= e($entry['title']) ?></b>
+
+                                                        <?php if (!empty($entry['doctor'])) { ?>
+                                                            <span>د/ <?= e($entry['doctor']) ?></span>
+                                                        <?php } ?>
+
+                                                        <?php if (!empty($entry['assistant'])) { ?>
+                                                            <span>م/ <?= e($entry['assistant']) ?></span>
+                                                        <?php } ?>
+
+                                                        <?php if (!empty($entry['room'])) { ?>
+                                                            <span><?= e($entry['room']) ?></span>
+                                                        <?php } ?>
+                                                    </div>
+                                                </div>
+                                            <?php } ?>
+                                        <?php } ?>
+                                    </td>
+                                <?php } ?>
+                            <?php } ?>
+                        </tr>
+                    <?php } ?>
+                <?php } ?>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+</body>
+</html>

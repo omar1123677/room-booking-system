@@ -1,0 +1,68 @@
+/* Offline Icons - no internet/CDN needed */
+.offline-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  background: #edf7f1;
+  border: 1px solid #b7e4c7;
+  color: #2d6a4f;
+  flex-shrink: 0;
+}
+
+.icon-subjects::before {
+  content: "📚";
+}
+.icon-doctors::before {
+  content: "👨‍🏫";
+}
+.icon-assistants::before {
+  content: "👨‍💼";
+}
+.icon-rooms::before {
+  content: "🏫";
+}
+.icon-lectures::before {
+  content: "📅";
+}
+.icon-sections::before {
+  content: "🧪";
+}
+.icon-warning::before {
+  content: "⚠️";
+}
+.icon-hours::before {
+  content: "⏱️";
+}
+.icon-users::before {
+  content: "👥";
+}
+.icon-dashboard::before {
+  content: "📊";
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.stat-card .stat-info {
+  flex: 1;
+}
+
+.stat-card .stat-title {
+  margin: 0;
+  color: #666;
+  font-size: 14px;
+}
+
+.stat-card .stat-value {
+  margin: 5px 0 0;
+  font-size: 26px;
+  font-weight: bold;
+  color: #1b4332;
+}

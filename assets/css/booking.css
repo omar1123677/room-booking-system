@@ -1,0 +1,357 @@
+.booking-page {
+  background:
+    radial-gradient(circle at top left, rgba(45,106,79,0.09), transparent 32rem),
+    var(--bg);
+}
+
+.booking-shell {
+  display: grid;
+  gap: 24px;
+}
+
+.booking-hero {
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff;
+  box-shadow: var(--shadow-md);
+}
+
+.booking-eyebrow {
+  display: inline-flex;
+  margin-bottom: 8px;
+  color: rgba(255,255,255,0.78);
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.booking-hero h1 {
+  color: #fff;
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.booking-hero p {
+  color: rgba(255,255,255,0.84);
+  max-width: 740px;
+}
+
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.75fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.booking-form-card,
+.room-info-card,
+.booking-summary-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+}
+
+.booking-form-card:hover,
+.room-info-card:hover,
+.booking-summary-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: rgba(45,106,79,0.22);
+}
+
+.booking-form-card {
+  padding: 24px;
+}
+
+.booking-card-head {
+  margin-bottom: 20px;
+}
+
+.booking-card-head h2,
+.room-info-card h2,
+.booking-summary-card h3 {
+  color: var(--primary);
+  margin-bottom: 6px;
+}
+
+.booking-card-head p {
+  color: var(--muted);
+}
+
+.booking-form {
+  display: grid;
+  gap: 18px;
+}
+
+.booking-fields-grid,
+.booking-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.booking-field {
+  display: grid;
+  gap: 8px;
+}
+
+.booking-field label {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.booking-field label span {
+  color: var(--danger);
+}
+
+.booking-type-card {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  min-height: 88px;
+  padding: 16px 16px 16px 46px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  cursor: pointer;
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.booking-type-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(45,106,79,0.35);
+  box-shadow: var(--shadow-sm);
+}
+
+.booking-type-card input {
+  position: absolute;
+  left: 16px;
+  top: 20px;
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--primary);
+}
+
+.booking-type-card:has(input:checked) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.booking-type-card span {
+  color: var(--text);
+  font-weight: 900;
+}
+
+.booking-type-card small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.booking-period-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.booking-period-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: var(--surface-soft);
+}
+
+.booking-period-card input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--primary);
+}
+
+.booking-period-card h3 {
+  color: var(--text);
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+
+.booking-period-card:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.booking-period-card.booked {
+  cursor: not-allowed;
+  opacity: 0.66;
+}
+
+.period-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.period-status.available {
+  background: rgba(22,163,74,0.12);
+  color: var(--success);
+}
+
+.period-status.booked-text {
+  background: rgba(220,38,38,0.12);
+  color: var(--danger);
+}
+
+.booking-submit {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.booking-side {
+  display: grid;
+  gap: 16px;
+  position: sticky;
+  top: 88px;
+}
+
+.room-info-card,
+.booking-summary-card {
+  padding: 20px;
+}
+
+.room-info-card {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+.room-info-card .booking-eyebrow {
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.room-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 74px;
+  height: 74px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+.room-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.room-meta span {
+  display: inline-flex;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 9px;
+}
+
+.booking-summary-card ul {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-left: 18px;
+}
+
+.booking-summary-card li {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+body.dark.booking-page {
+  background:
+    radial-gradient(circle at top left, rgba(47,179,111,0.08), transparent 30rem),
+    var(--bg);
+}
+
+body.dark .booking-hero {
+  background:
+    linear-gradient(135deg, rgba(29,35,43,0.98), rgba(21,25,34,0.98)),
+    linear-gradient(135deg, rgba(47,179,111,0.16), transparent);
+  border: 1px solid var(--border);
+}
+
+body.dark .booking-hero,
+body.dark .booking-form-card,
+body.dark .room-info-card,
+body.dark .booking-summary-card {
+  box-shadow: 0 18px 44px rgba(0,0,0,0.32);
+}
+
+body.dark .booking-type-card:has(input:checked),
+body.dark .booking-period-card:has(input:checked) {
+  background: rgba(47,179,111,0.12);
+  border-color: rgba(47,179,111,0.42);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+}
+
+[dir="rtl"] .booking-type-card {
+  padding: 16px 46px 16px 16px;
+}
+
+[dir="rtl"] .booking-type-card input {
+  left: auto;
+  right: 16px;
+}
+
+[dir="rtl"] .booking-period-card {
+  text-align: right;
+}
+
+[dir="rtl"] .booking-summary-card ul {
+  padding-left: 0;
+  padding-right: 18px;
+}
+
+@media (max-width: 950px) {
+  .booking-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-side {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .booking-hero,
+  .booking-form-card,
+  .room-info-card,
+  .booking-summary-card {
+    padding: 18px;
+  }
+
+  .booking-fields-grid,
+  .booking-type-grid,
+  .booking-period-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .room-info-card {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-submit {
+    width: 100%;
+  }
+}

@@ -1,0 +1,2 @@
+// Booking JavaScript placeholder.
+

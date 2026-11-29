@@ -1,0 +1,10 @@
+ALTER TABLE bookings
+ADD COLUMN IF NOT EXISTS is_seen TINYINT(1) NOT NULL DEFAULT 1;
+
+UPDATE bookings
+SET is_seen = 1
+WHERE is_seen IS NULL;
+
+ALTER TABLE bookings
+MODIFY is_seen TINYINT(1) NOT NULL DEFAULT 1;
+
